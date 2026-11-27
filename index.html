@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pesan Titik</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#0b1020;--card:#151c33;--line:#2a3558;--text:#eef2ff;--mut:#9aa6c8;--acc:#ffb020;--ok:#35d07f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:16px}
+h1{font-size:22px;margin:8px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,textarea,select{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:#0e1429;color:var(--text);font:inherit}
+button,a.btn{display:block;width:100%;padding:12px;margin-top:8px;border:0;border-radius:10px;background:var(--acc);color:#1b1200;font:600 15px system-ui;text-align:center;text-decoration:none;cursor:pointer}
+button.alt,a.alt{background:#26315a;color:var(--text)}
+#map{height:260px;border-radius:10px;margin-top:8px;z-index:0}
+.mut{color:var(--mut);font-size:13px}
+.hide{display:none}
+#dist{font-size:44px;font-weight:800;text-align:center}
+#arrow{font-size:56px;text-align:center;transition:transform .4s;line-height:1.2}
+#msg{white-space:pre-wrap;overflow-wrap:anywhere;font-size:19px}
+.open{border-color:var(--ok);animation:pop .5s}
+@keyframes pop{from{transform:scale(.8);opacity:0}}
+#results button{text-align:left;font-weight:400;font-size:13px}
+footer{text-align:center;color:var(--mut);font-size:12px;padding:16px}
+</style>
+</head>
+<body>
+<main>
+
+<section id="creator" class="hide">
+  <h1>📍 Pesan Titik</h1>
+  <div class="mut">Pesan yang baru bisa dibuka di lokasi tertentu.</div>
+
+  <div class="card">
+    <label for="text">Pesan rahasia</label>
+    <textarea id="text" rows="4" maxlength="500" placeholder="Tulis pesan..."></textarea>
+    <label for="from">Dari (opsional)</label>
+    <input id="from" maxlength="40">
+  </div>
+
+  <div class="card">
+    <label for="loc">Tempel link / koordinat Google Maps</label>
+    <input id="loc" placeholder="-6.200000, 106.816666">
+    <button class="alt" id="useLoc">Pakai titik ini</button>
+    <label for="q">atau cari tempat</label>
+    <input id="q" placeholder="KFC Cikarang">
+    <button class="alt" id="search">Cari</button>
+    <div id="results"></div>
+    <button class="alt" id="here">Pakai lokasi saya sekarang</button>
+    <div id="map"></div>
+    <div class="mut">Bisa juga ketuk peta untuk memindahkan titik.</div>
+    <div id="picked" role="status">Titik belum dipilih.</div>
+  </div>
+
+  <div class="card">
+    <label for="place">Nama tempat / petunjuk</label>
+    <input id="place" maxlength="100" placeholder="Temui aku di tempat ayam favorit">
+    <label for="radius">Jarak untuk membuka</label>
+    <select id="radius">
+      <option value="50">50 meter (di luar ruangan)</option>
+      <option value="100" selected>100 meter (disarankan)</option>
+      <option value="250">250 meter</option>
+      <option value="500">500 meter</option>
+    </select>
+    <label><input type="checkbox" id="show" checked style="width:auto"> Penerima boleh membuka titik di Google Maps</label>
+    <button id="make">Buat link pesan</button>
+  </div>
+
+  <div class="card hide" id="out">
+    <label for="link">Link pesan</label>
+    <input id="link" readonly>
+    <div class="mut" id="warn"></div>
+    <a class="btn" id="wa" target="_blank" rel="noopener">Kirim lewat WhatsApp</a>
+    <button class="alt" id="copy">Salin link</button>
+    <a class="btn alt" id="preview" target="_blank" rel="noopener">Coba buka</a>
+  </div>
+</section>
+
+<section id="receiver" class="hide">
+  <h1>🔒 Ada pesan untukmu</h1>
+  <div class="mut" id="rfrom"></div>
+  <div class="card">
+    <strong id="rplace"></strong>
+    <div class="mut" id="rrad"></div>
+    <div id="arrow" class="hide">⬆️</div>
+    <div id="dist">—</div>
+    <div class="mut" id="status" role="status">Tekan tombol di bawah lalu izinkan akses lokasi.</div>
+    <button id="track">Cek lokasi saya</button>
+    <a class="btn alt hide" id="nav" target="_blank" rel="noopener">Buka titik di Google Maps</a>
+  </div>
+  <div class="card open hide" id="box"><div class="mut">✅ Pesan terbuka</div><div id="msg"></div></div>
+  <a class="btn alt" id="new">Buat pesan sendiri</a>
+</section>
+
+<footer>Lokasi penerima hanya dicek di HP-nya, tidak dikirim ke pembuat pesan.<br>Developed by iqbalmantam</footer>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'pesan-titik';
+
+// Pesan hanya disamarkan agar tidak terbaca langsung dari link (bukan enkripsi aman).
+function pack(obj){
+  const b = new TextEncoder().encode(JSON.stringify(obj));
+  let s = '';
+  b.forEach((v,i) => s += String.fromCharCode(v ^ KEY.charCodeAt(i % KEY.length)));
+  return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function unpack(str){
+  const s = atob(str.replace(/-/g,'+').replace(/_/g,'/'));
+  const b = Uint8Array.from(s, (c,i) => c.charCodeAt(0) ^ KEY.charCodeAt(i % KEY.length));
+  return JSON.parse(new TextDecoder().decode(b));
+}
+
+const valid = (a,b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a) <= 90 && Math.abs(b) <= 180;
+
+function parseLocation(input){
+  let t = input.trim();
+  try { t = decodeURIComponent(t); } catch(e) {}
+  const N = '(-?\\d{1,3}\\.\\d+)', SEP = '\\s*,[\\s+]*';
+  const patterns = [
+    '!3d' + N + '!4d' + N,                                         // pin tempat
+    '[?&](?:q|query|ll|destination)=(?:loc:)?' + N + SEP + N,      // lokasi WhatsApp / share
+    '/(?:search|place|dir)/' + N + SEP + N,
+    '@' + N + ',' + N,                                             // pusat tampilan peta
+    N + SEP + N
+  ];
+  for (const p of patterns){
+    const m = t.match(new RegExp(p));
+    if (m && valid(+m[1], +m[2])) return [+m[1], +m[2]];
+  }
+  // format derajat: 6°12'31.0"S 106°49'00.0"E
+  const d = [...t.matchAll(/(\d+)°\s*(\d+)['′]\s*([\d.]+)["″]\s*([NSEW])/g)]
+    .map(m => (/[SW]/.test(m[4]) ? -1 : 1) * (+m[1] + m[2]/60 + m[3]/3600));
+  if (d.length === 2 && valid(d[0], d[1])) return d;
+  return null;
+}
+
+function distance(a,b,c,d){
+  const r = x => x * Math.PI / 180;
+  const h = Math.sin(r(c-a)/2)**2 + Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2;
+  return 12742000 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+function bearing(a,b,c,d){
+  const r = x => x * Math.PI / 180;
+  return Math.atan2(Math.sin(r(d-b))*Math.cos(r(c)),
+    Math.cos(r(a))*Math.sin(r(c)) - Math.sin(r(a))*Math.cos(r(c))*Math.cos(r(d-b))) * 180 / Math.PI;
+}
+const geoError = e => e.code === 1
+  ? 'Izin lokasi ditolak. Aktifkan di pengaturan browser, lalu coba lagi.'
+  : 'Lokasi belum didapat. Nyalakan GPS dan coba lagi.';
+
+/* ---------- Pembuat ---------- */
+function startCreator(){
+  $('creator').classList.remove('hide');
+  let point = null, map = null, marker = null, circle = null;
+
+  if (window.L){
+    map = L.map('map').setView([-6.2, 106.82], 10);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'© OpenStreetMap', maxZoom:19}).addTo(map);
+    map.on('click', e => { const p = e.latlng.wrap(); setPoint(p.lat, p.lng); });
+  } else $('map').textContent = 'Peta gagal dimuat. Tempel koordinat saja.';
+
+  function draw(){
+    if (!map || !point) return;
+    if (marker){ marker.remove(); circle.remove(); }
+    marker = L.circleMarker(point, {radius:6, color:'#d00'}).addTo(map);
+    circle = L.circle(point, {radius:+$('radius').value}).addTo(map);
+  }
+  function setPoint(lat,lng,zoom){
+    point = [+lat.toFixed(6), +lng.toFixed(6)];
+    $('picked').textContent = '✅ Titik: ' + point.join(', ');
+    $('out').classList.add('hide');
+    draw();
+    if (map && zoom) map.setView(point, 17);
+  }
+  $('radius').onchange = () => { draw(); $('out').classList.add('hide'); };
+  ['text','from','place','show'].forEach(i => $(i).addEventListener('input', () => $('out').classList.add('hide')));
+
+  $('useLoc').onclick = () => {
+    const raw = $('loc').value, p = parseLocation(raw);
+    if (p) return setPoint(p[0], p[1], true);
+    alert(/goo\.gl/.test(raw)
+      ? 'Link pendek tidak bisa dibaca langsung. Buka link itu di Google Maps, tekan lama titiknya, salin angka koordinatnya, lalu tempel di sini.'
+      : 'Koordinat tidak ditemukan. Contoh: -6.200000, 106.816666');
+  };
+
+  $('search').onclick = async () => {
+    const q = $('q').value.trim(), box = $('results');
+    if (!q) return;
+    box.textContent = 'Mencari...';
+    $('search').disabled = true;
+    try {
+      const res = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=id&q=' + encodeURIComponent(q));
+      if (!res.ok) throw new Error(res.status);
+      const list = await res.json();
+      box.textContent = list.length ? '' : 'Tidak ketemu. Tempel koordinat dari Google Maps.';
+      list.forEach(r => {
+        const b = document.createElement('button');
+        b.className = 'alt';
+        b.textContent = r.display_name;
+        b.onclick = () => { setPoint(+r.lat, +r.lon, true); $('place').value ||= r.display_name.split(',')[0]; box.textContent = ''; };
+        box.appendChild(b);
+      });
+    } catch(e) { box.textContent = 'Pencarian gagal. Tempel koordinat dari Google Maps.'; }
+    setTimeout(() => $('search').disabled = false, 1100);
+  };
+
+  $('here').onclick = () => {
+    if (!navigator.geolocation) return alert('Browser tidak mendukung lokasi.');
+    navigator.geolocation.getCurrentPosition(
+      p => setPoint(p.coords.latitude, p.coords.longitude, true),
+      e => alert(geoError(e)), {enableHighAccuracy:true, timeout:20000});
+  };
+
+  $('make').onclick = () => {
+    const m = $('text').value.trim();
+    if (!m) return alert('Pesan masih kosong.');
+    if (!point) return alert('Pilih titik lokasi dulu.');
+    const data = {m, f:$('from').value.trim(), p:$('place').value.trim(), a:point[0], o:point[1], r:+$('radius').value, s:$('show').checked ? 1 : 0};
+    const link = location.href.split('#')[0] + '#p=' + pack(data);
+    $('link').value = link;
+    $('preview').href = link;
+    $('wa').href = 'https://wa.me/?text=' + encodeURIComponent('Ada pesan rahasia untukmu. Buka di lokasinya:\n' + link);
+    $('warn').textContent = location.protocol === 'https:' ? '' : '⚠️ Link ini baru bisa dikirim setelah file diunggah ke hosting HTTPS (misalnya GitHub Pages).';
+    $('out').classList.remove('hide');
+  };
+
+  $('copy').onclick = async () => {
+    try { await navigator.clipboard.writeText($('link').value); $('copy').textContent = 'Tersalin ✓'; }
+    catch(e) { $('link').select(); $('copy').textContent = 'Salin manual teks di atas'; }
+  };
+}
+
+/* ---------- Penerima ---------- */
+function startReceiver(code){
+  $('receiver').classList.remove('hide');
+  $('new').href = location.href.split('#')[0];
+  let d;
+  try {
+    d = unpack(code);
+    if (typeof d.m !== 'string' || !valid(d.a, d.o) || !(d.r > 0)) throw 0;
+  } catch(e) {
+    $('status').textContent = 'Link rusak atau tidak lengkap.';
+    $('track').classList.add('hide');
+    return;
+  }
+  $('rfrom').textContent = d.f ? 'Dari: ' + d.f : '';
+  $('rplace').textContent = d.p || 'Lokasi rahasia';
+  $('rrad').textContent = 'Terbuka dalam jarak ' + d.r + ' meter dari titik.';
+  if (d.s){
+    $('nav').href = 'https://www.google.com/maps/search/?api=1&query=' + d.a + ',' + d.o;
+    $('nav').classList.remove('hide');
+  }
+
+  let watch = null;
+  $('track').onclick = () => {
+    if (!navigator.geolocation){ $('status').textContent = 'Browser tidak mendukung lokasi.'; return; }
+    if (watch !== null) navigator.geolocation.clearWatch(watch);
+    $('status').textContent = 'Mencari lokasi...';
+    watch = navigator.geolocation.watchPosition(pos => {
+      const {latitude:la, longitude:lo, accuracy:acc} = pos.coords;
+      const m = distance(la, lo, d.a, d.o);
+      $('dist').textContent = m < 1000 ? Math.round(m) + ' m' : (m/1000).toFixed(1) + ' km';
+      $('arrow').classList.remove('hide');
+      // emoji panah dasar mengarah ke atas = utara
+      $('arrow').style.transform = 'rotate(' + bearing(la, lo, d.a, d.o) + 'deg)';
+      const accurate = acc <= d.r + 100;
+      if (m <= d.r && accurate){
+        navigator.geolocation.clearWatch(watch); watch = null;
+        $('msg').textContent = d.m;
+        $('box').classList.remove('hide');
+        $('arrow').classList.add('hide');
+        $('track').classList.add('hide');
+        $('status').textContent = 'Kamu sudah sampai!';
+        if (navigator.vibrate) navigator.vibrate([100,50,200]);
+        $('box').scrollIntoView({behavior:'smooth'});
+      } else {
+        $('status').textContent = (accurate ? 'Dekati titiknya. Panah: atas = utara.' : 'Sinyal GPS kurang akurat, coba ke area terbuka.') + ' Akurasi ±' + Math.round(acc) + ' m.';
+      }
+    }, e => { $('status').textContent = geoError(e); }, {enableHighAccuracy:true, maximumAge:5000, timeout:30000});
+  };
+}
+
+const hash = location.hash.match(/^#p=(.+)$/);
+hash ? startReceiver(hash[1]) : startCreator();
+addEventListener('hashchange', () => location.reload());
+</script>
+</body>
+</html>
