@@ -66,7 +66,6 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:16px}
       <option value="250">250 meter</option>
       <option value="500">500 meter</option>
     </select>
-    <label><input type="checkbox" id="show" checked style="width:auto"> Penerima boleh membuka titik di Google Maps</label>
     <button id="make">Buat link pesan</button>
   </div>
 
@@ -180,7 +179,7 @@ function startCreator(){
     if (map && zoom) map.setView(point, 17);
   }
   $('radius').onchange = () => { draw(); $('out').classList.add('hide'); };
-  ['text','from','place','show'].forEach(i => $(i).addEventListener('input', () => $('out').classList.add('hide')));
+  ['text','from','place'].forEach(i => $(i).addEventListener('input', () => $('out').classList.add('hide')));
 
   $('useLoc').onclick = () => {
     const raw = $('loc').value, p = parseLocation(raw);
@@ -222,7 +221,7 @@ function startCreator(){
     const m = $('text').value.trim();
     if (!m) return alert('Pesan masih kosong.');
     if (!point) return alert('Pilih titik lokasi dulu.');
-    const data = {m, f:$('from').value.trim(), p:$('place').value.trim(), a:point[0], o:point[1], r:+$('radius').value, s:$('show').checked ? 1 : 0};
+    const data = {m, f:$('from').value.trim(), p:$('place').value.trim(), a:point[0], o:point[1], r:+$('radius').value};
     const link = location.href.split('#')[0] + '#p=' + pack(data);
     $('link').value = link;
     $('preview').href = link;
@@ -253,10 +252,8 @@ function startReceiver(code){
   $('rfrom').textContent = d.f ? 'Dari: ' + d.f : '';
   $('rplace').textContent = d.p || 'Lokasi rahasia';
   $('rrad').textContent = 'Terbuka dalam jarak ' + d.r + ' meter dari titik.';
-  if (d.s){
-    $('nav').href = 'https://www.google.com/maps/search/?api=1&query=' + d.a + ',' + d.o;
-    $('nav').classList.remove('hide');
-  }
+  $('nav').href = 'https://www.google.com/maps/search/?api=1&query=' + d.a + ',' + d.o;
+  $('nav').classList.remove('hide');
 
   let watch = null;
   $('track').onclick = () => {
