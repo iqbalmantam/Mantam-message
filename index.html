@@ -18,7 +18,7 @@ button,a.btn{display:block;width:100%;padding:12px;margin-top:8px;border:0;borde
 button.alt,a.alt{background:#26315a;color:var(--text)}
 #map{height:260px;border-radius:10px;margin-top:8px;z-index:0}
 .mut{color:var(--mut);font-size:13px}
-.hide{display:none}
+.hide{display:none!important}
 #dist{font-size:44px;font-weight:800;text-align:center}
 #arrow{font-size:56px;text-align:center;transition:transform .4s;line-height:1.2}
 #msg{white-space:pre-wrap;overflow-wrap:anywhere;font-size:19px}
@@ -93,7 +93,7 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:16px}
     <a class="btn alt hide" id="nav" target="_blank" rel="noopener">Buka titik di Google Maps</a>
   </div>
   <div class="card open hide" id="box"><div class="mut">✅ Pesan terbuka</div><div id="msg"></div></div>
-  <a class="btn alt" id="new">Buat pesan sendiri</a>
+  <a class="btn alt hide" id="new">Balas pesan</a>
 </section>
 
 <footer>Lokasi penerima hanya dicek di HP-nya, tidak dikirim ke pembuat pesan.<br>Developed by iqbalmantam</footer>
@@ -275,6 +275,7 @@ function startReceiver(code){
         navigator.geolocation.clearWatch(watch); watch = null;
         $('msg').textContent = d.m;
         $('box').classList.remove('hide');
+        $('new').classList.remove('hide');
         $('arrow').classList.add('hide');
         $('track').classList.add('hide');
         $('status').textContent = 'Kamu sudah sampai!';
