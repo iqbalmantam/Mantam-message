@@ -17,7 +17,7 @@ Kirim pesan yang baru bisa dibuka ketika penerima berada di lokasi tertentu.
 ## Catatan
 - Butuh HTTPS (misalnya GitHub Pages).
 - Untuk kejutan/permainan, bukan untuk rahasia penting: GPS dan jam HP bisa diakali, dan orang yang paham teknis bisa membuka isi dari link.
-- Foto, suara, dan pesan panjang disimpan terenkripsi (AES-GCM) di Google Drive (jika `DRIVE_URL` diisi) atau Supabase Storage; kuncinya ada di link. Siapa pun yang mengetahui alamat penyimpanan bisa mengunggah, dan file tidak terhapus otomatis.
+- Foto, suara, dan pesan panjang disimpan terenkripsi (AES-GCM) di Google Drive; kuncinya ada di link. Siapa pun yang mengetahui alamat penyimpanan bisa mengunggah, dan file tidak terhapus otomatis.
 
 ## Memasang penyimpanan Google Drive
 1. Buka https://script.google.com lalu **New project**.
