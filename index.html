@@ -137,7 +137,11 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:16px}
 <script>
 const $ = id => document.getElementById(id);
 const KEY = 'pesan-titik';
-// Penyimpanan foto, suara, dan pesan panjang. Kunci ini memang publik (publishable).
+// Penyimpanan foto, suara, dan pesan panjang.
+// Isi DRIVE_URL dengan alamat Web app Apps Script (lihat apps-script/Code.gs).
+// Selama kosong, unggahan baru memakai Supabase. Link lama Supabase (#s=) tetap dibaca dari Supabase.
+const DRIVE_URL = '';
+// Kunci Supabase ini memang publik (publishable).
 const SB = 'https://erysagldjwrkcedtkqxj.supabase.co';
 const SB_KEY = 'sb_publishable_VX7A7-ah-soIY3JFWWpQ8g_5P9pAZlZ';
 const MAX_STOPS = 5, MAX_INLINE = 700, MAX_AUDIO = 2.5 * 1024 * 1024;
@@ -150,23 +154,48 @@ const scramble = b => b.map((v,i) => v ^ KEY.charCodeAt(i % KEY.length));
 const pack = obj => b64(scramble(new TextEncoder().encode(JSON.stringify(obj))));
 const unpack = str => JSON.parse(new TextDecoder().decode(scramble(unb64(str))));
 
-// File di database dienkripsi AES-GCM; kuncinya hanya ada di link.
-async function upload(bytes, key){
+// File yang disimpan dienkripsi AES-GCM; kuncinya hanya ada di link.
+// store: 'd' = Google Drive, 's' = Supabase
+async function upload(bytes, key, store){
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const cipher = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, bytes);
   const id = [...crypto.getRandomValues(new Uint8Array(16))].map(v => v.toString(16).padStart(2,'0')).join('');
-  const res = await fetch(SB + '/storage/v1/object/pesan-titik/' + id + '.bin', {
-    method:'POST',
-    headers:{apikey:SB_KEY, Authorization:'Bearer ' + SB_KEY, 'Content-Type':'application/octet-stream'},
-    body:new Blob([iv, cipher], {type:'application/octet-stream'})
-  });
-  if (!res.ok) throw new Error('Server menolak (' + res.status + ')');
+  const blob = new Blob([iv, cipher], {type:'application/octet-stream'});
+  if (store === 'd'){
+    const data = await new Promise((ok, no) => {
+      const r = new FileReader();
+      r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1));
+      r.onerror = () => no(new Error('File tidak terbaca'));
+      r.readAsDataURL(blob);
+    });
+    // Body berupa teks biasa agar tidak memicu preflight CORS, yang tidak didukung Apps Script.
+    const res = await fetch(DRIVE_URL, {method:'POST', body:JSON.stringify({id, data})});
+    if (!res.ok) throw new Error('Server menolak (' + res.status + ')');
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error || 'Drive menolak');
+  } else {
+    const res = await fetch(SB + '/storage/v1/object/pesan-titik/' + id + '.bin', {
+      method:'POST',
+      headers:{apikey:SB_KEY, Authorization:'Bearer ' + SB_KEY, 'Content-Type':'application/octet-stream'},
+      body:blob
+    });
+    if (!res.ok) throw new Error('Server menolak (' + res.status + ')');
+  }
   return id;
 }
-async function download(id, key){
-  const res = await fetch(SB + '/storage/v1/object/public/pesan-titik/' + id + '.bin');
-  if (!res.ok) throw new Error(res.status);
-  const b = new Uint8Array(await res.arrayBuffer());
+async function download(id, key, store){
+  let b;
+  if (store === 'd'){
+    const res = await fetch(DRIVE_URL + '?id=' + id);
+    if (!res.ok) throw new Error(res.status);
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error);
+    b = Uint8Array.from(atob(out.data), c => c.charCodeAt(0));
+  } else {
+    const res = await fetch(SB + '/storage/v1/object/public/pesan-titik/' + id + '.bin');
+    if (!res.ok) throw new Error(res.status);
+    b = new Uint8Array(await res.arrayBuffer());
+  }
   return crypto.subtle.decrypt({name:'AES-GCM', iv:b.slice(0,12)}, key, b.slice(12));
 }
 
@@ -435,15 +464,15 @@ function startCreator(){
         if (!window.crypto?.subtle) throw new Error('Buka aplikasi lewat HTTPS');
         $('progress').textContent = 'Mengunggah...';
         const key = await crypto.subtle.generateKey({name:'AES-GCM', length:128}, true, ['encrypt']);
-        const list = [];
+        const list = [], store = DRIVE_URL ? 'd' : 's';
         for (const s of all){
           const c = clean(s);
-          if (s.photo) c.i = [await upload(await s.photo.arrayBuffer(), key), 'image/jpeg'];
-          if (s.audio) c.u = [await upload(await s.audio.arrayBuffer(), key), s.audio.type];
+          if (s.photo) c.i = [await upload(await s.photo.arrayBuffer(), key, store), 'image/jpeg'];
+          if (s.audio) c.u = [await upload(await s.audio.arrayBuffer(), key, store), s.audio.type];
           list.push(c);
         }
-        const id = await upload(new TextEncoder().encode(JSON.stringify({f:from, s:list})), key);
-        link = base + '#s=' + id + '.' + b64(new Uint8Array(await crypto.subtle.exportKey('raw', key)));
+        const id = await upload(new TextEncoder().encode(JSON.stringify({f:from, s:list})), key, store);
+        link = base + '#' + store + '=' + id + '.' + b64(new Uint8Array(await crypto.subtle.exportKey('raw', key)));
         stored = true;
       }
       if (rev !== startRev){ $('progress').textContent = 'Isian berubah, tekan tombol lagi.'; return; }
@@ -482,13 +511,13 @@ async function startReceiver(type, code){
   const fail = text => { $('status').textContent = text; $('dist').classList.add('hide'); };
   let d, key = null;
   try {
-    if (type === 's'){
+    if (type !== 'p'){
       const [id, k] = code.split('.');
       if (!/^[0-9a-f]{32}$/.test(id) || !k) throw 0;
       if (!window.crypto?.subtle) return fail('Buka link ini lewat HTTPS.');
       key = await crypto.subtle.importKey('raw', unb64(k), 'AES-GCM', false, ['decrypt']);
       let bytes;
-      try { bytes = await download(id, key); }
+      try { bytes = await download(id, key, type); }
       catch(e) { return fail('Pesan tidak bisa dimuat. Cek internet dan pastikan link utuh, lalu muat ulang.'); }
       d = JSON.parse(new TextDecoder().decode(bytes));
     } else d = unpack(code);
@@ -509,7 +538,7 @@ async function startReceiver(type, code){
       box.textContent = tag === 'img' ? 'Memuat foto...' : 'Memuat suara...';
       try {
         const mime = tag === 'img' ? 'image/jpeg' : (/^audio\/[\w.+-]+/.test(ref[1]) ? ref[1] : 'audio/webm');
-        const url = URL.createObjectURL(new Blob([await download(ref[0], key)], {type:mime}));
+        const url = URL.createObjectURL(new Blob([await download(ref[0], key, type)], {type:mime}));
         const el = document.createElement(tag);
         el.src = url;
         if (tag === 'img'){ el.className = 'media'; el.alt = 'Foto rahasia'; } else el.controls = true;
@@ -610,7 +639,7 @@ async function startReceiver(type, code){
   done >= total ? finish() : showCurrent();
 }
 
-const hash = location.hash.match(/^#([ps])=(.+)$/);
+const hash = location.hash.match(/^#([psd])=(.+)$/);
 hash ? startReceiver(hash[1], hash[2]) : startCreator();
 addEventListener('hashchange', () => location.reload());
 </script>
