@@ -16,15 +16,21 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 input,textarea,select{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:#0e1429;color:var(--text);font:inherit}
 button,a.btn{display:block;width:100%;padding:12px;margin-top:8px;border:0;border-radius:10px;background:var(--acc);color:#1b1200;font:600 15px system-ui;text-align:center;text-decoration:none;cursor:pointer}
 button.alt,a.alt{background:#26315a;color:var(--text)}
+button:disabled{opacity:.6}
 #map{height:260px;border-radius:10px;margin-top:8px;z-index:0}
 .mut{color:var(--mut);font-size:13px}
 .hide{display:none!important}
 #dist{font-size:44px;font-weight:800;text-align:center}
 #arrow{font-size:56px;text-align:center;transition:transform .4s;line-height:1.2}
-#msg{white-space:pre-wrap;overflow-wrap:anywhere;font-size:19px}
+.msg{white-space:pre-wrap;overflow-wrap:anywhere;font-size:19px}
 .open{border-color:var(--ok);animation:pop .5s}
 @keyframes pop{from{transform:scale(.8);opacity:0}}
 #results button{text-align:left;font-weight:400;font-size:13px}
+img.media,#photoPrev{display:block;max-width:100%;border-radius:10px;margin-top:8px}
+audio{width:100%;margin-top:8px}
+.stop{border-top:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}
+.row{display:flex;gap:8px}
+#qr{display:block;width:100%;max-width:260px;margin:12px auto 0;border-radius:8px;image-rendering:pixelated}
 footer{text-align:center;color:var(--mut);font-size:12px;padding:16px}
 </style>
 </head>
@@ -35,9 +41,28 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:16px}
   <h1>📍 Pesan Titik</h1>
   <div class="mut">Pesan yang baru bisa dibuka di lokasi tertentu.</div>
 
+  <div class="card hide" id="stopsCard">
+    <strong>Misi berantai</strong>
+    <div id="stops"></div>
+  </div>
+
   <div class="card">
+    <strong id="stepTitle">Titik 1</strong>
     <label for="text">Pesan rahasia</label>
     <textarea id="text" rows="4" maxlength="500" placeholder="Tulis pesan..."></textarea>
+    <label for="photo">Foto rahasia (opsional)</label>
+    <input id="photo" type="file" accept="image/*">
+    <img id="photoPrev" class="hide" alt="Pratinjau foto">
+    <button class="alt hide" id="photoDel">Hapus foto</button>
+    <label>Suara rahasia (opsional, maks. 60 detik)</label>
+    <button class="alt" id="record">🎙️ Rekam suara</button>
+    <label for="audioFile">atau pilih file suara (maks. 2,5 MB)</label>
+    <input id="audioFile" type="file" accept="audio/*">
+    <audio id="audioPrev" class="hide" controls></audio>
+    <button class="alt hide" id="audioDel">Hapus suara</button>
+  </div>
+
+  <div class="card">
     <label for="from">Dari (opsional)</label>
     <input id="from" maxlength="40">
   </div>
@@ -66,7 +91,11 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:16px}
       <option value="250">250 meter</option>
       <option value="500">500 meter</option>
     </select>
+    <label for="when">Baru bisa dibuka mulai (opsional)</label>
+    <input id="when" type="datetime-local">
+    <button class="alt" id="addStop">➕ Tambah titik berikutnya</button>
     <button id="make">Buat link pesan</button>
+    <div class="mut" id="progress" role="status"></div>
   </div>
 
   <div class="card hide" id="out">
@@ -76,22 +105,27 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:16px}
     <a class="btn" id="wa" target="_blank" rel="noopener">Kirim lewat WhatsApp</a>
     <button class="alt" id="copy">Salin link</button>
     <a class="btn alt" id="preview" target="_blank" rel="noopener">Coba buka</a>
+    <canvas id="qr" aria-label="QR code link pesan"></canvas>
+    <button class="alt" id="qrSave">Unduh QR</button>
   </div>
 </section>
 
 <section id="receiver" class="hide">
   <h1>🔒 Ada pesan untukmu</h1>
   <div class="mut" id="rfrom"></div>
-  <div class="card">
+  <div id="opened"></div>
+  <button class="hide" id="next"></button>
+  <div class="card" id="current">
+    <div class="mut" id="rstep"></div>
     <strong id="rplace"></strong>
     <div class="mut" id="rrad"></div>
+    <div class="mut" id="rtime"></div>
     <div id="arrow" class="hide">⬆️</div>
     <div id="dist">—</div>
-    <div class="mut" id="status" role="status">Tekan tombol di bawah lalu izinkan akses lokasi.</div>
-    <button id="track">Cek lokasi saya</button>
+    <div class="mut" id="status" role="status">Memuat pesan...</div>
+    <button class="hide" id="track">Cek lokasi saya</button>
     <a class="btn alt hide" id="nav" target="_blank" rel="noopener">Buka titik di Google Maps</a>
   </div>
-  <div class="card open hide" id="box"><div class="mut">✅ Pesan terbuka</div><div id="msg"></div></div>
   <a class="btn alt hide" id="new">Balas pesan</a>
 </section>
 
@@ -99,24 +133,45 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:16px}
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="qr.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const KEY = 'pesan-titik';
+// Penyimpanan foto, suara, dan pesan panjang. Kunci ini memang publik (publishable).
+const SB = 'https://erysagldjwrkcedtkqxj.supabase.co';
+const SB_KEY = 'sb_publishable_VX7A7-ah-soIY3JFWWpQ8g_5P9pAZlZ';
+const MAX_STOPS = 5, MAX_INLINE = 700, MAX_AUDIO = 2.5 * 1024 * 1024;
 
-// Pesan hanya disamarkan agar tidak terbaca langsung dari link (bukan enkripsi aman).
-function pack(obj){
-  const b = new TextEncoder().encode(JSON.stringify(obj));
-  let s = '';
-  b.forEach((v,i) => s += String.fromCharCode(v ^ KEY.charCodeAt(i % KEY.length)));
-  return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64 = bytes => { let s = ''; bytes.forEach(v => s += String.fromCharCode(v)); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); };
+const unb64 = str => Uint8Array.from(atob(str.replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
+const scramble = b => b.map((v,i) => v ^ KEY.charCodeAt(i % KEY.length));
+
+// Link pendek tanpa database: pesan hanya disamarkan (bukan enkripsi aman).
+const pack = obj => b64(scramble(new TextEncoder().encode(JSON.stringify(obj))));
+const unpack = str => JSON.parse(new TextDecoder().decode(scramble(unb64(str))));
+
+// File di database dienkripsi AES-GCM; kuncinya hanya ada di link.
+async function upload(bytes, key){
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cipher = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, bytes);
+  const id = [...crypto.getRandomValues(new Uint8Array(16))].map(v => v.toString(16).padStart(2,'0')).join('');
+  const res = await fetch(SB + '/storage/v1/object/pesan-titik/' + id + '.bin', {
+    method:'POST',
+    headers:{apikey:SB_KEY, Authorization:'Bearer ' + SB_KEY, 'Content-Type':'application/octet-stream'},
+    body:new Blob([iv, cipher], {type:'application/octet-stream'})
+  });
+  if (!res.ok) throw new Error('Server menolak (' + res.status + ')');
+  return id;
 }
-function unpack(str){
-  const s = atob(str.replace(/-/g,'+').replace(/_/g,'/'));
-  const b = Uint8Array.from(s, (c,i) => c.charCodeAt(0) ^ KEY.charCodeAt(i % KEY.length));
-  return JSON.parse(new TextDecoder().decode(b));
+async function download(id, key){
+  const res = await fetch(SB + '/storage/v1/object/public/pesan-titik/' + id + '.bin');
+  if (!res.ok) throw new Error(res.status);
+  const b = new Uint8Array(await res.arrayBuffer());
+  return crypto.subtle.decrypt({name:'AES-GCM', iv:b.slice(0,12)}, key, b.slice(12));
 }
 
 const valid = (a,b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a) <= 90 && Math.abs(b) <= 180;
+const fmtTime = t => new Date(t).toLocaleString('id-ID', {dateStyle:'full', timeStyle:'short'});
 
 function parseLocation(input){
   let t = input.trim();
@@ -154,10 +209,26 @@ const geoError = e => e.code === 1
   ? 'Izin lokasi ditolak. Aktifkan di pengaturan browser, lalu coba lagi.'
   : 'Lokasi belum didapat. Nyalakan GPS dan coba lagi.';
 
+function drawQR(canvas, text){
+  const q = new QRCode(-1, 0); // 0 = koreksi kesalahan level M
+  q.addData(text); q.make();
+  const n = q.getModuleCount(), s = Math.max(4, Math.floor(800 / (n + 8)));
+  canvas.width = canvas.height = (n + 8) * s;
+  const c = canvas.getContext('2d');
+  c.fillStyle = '#fff'; c.fillRect(0, 0, canvas.width, canvas.height);
+  c.fillStyle = '#000';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) c.fillRect((x+4)*s, (y+4)*s, s, s);
+}
+
 /* ---------- Pembuat ---------- */
 function startCreator(){
   $('creator').classList.remove('hide');
   let point = null, map = null, marker = null, circle = null;
+  let photo = null, audio = null, photoJob = null, photoSeq = 0, recorder = null, recTimer = null;
+  let stops = [], editIndex = null, rev = 0;
+
+  // Link lama tidak berlaku lagi begitu isi form berubah.
+  const invalidate = () => { rev++; $('out').classList.add('hide'); $('progress').textContent = ''; };
 
   if (window.L){
     map = L.map('map').setView([-6.2, 106.82], 10);
@@ -166,20 +237,19 @@ function startCreator(){
   } else $('map').textContent = 'Peta gagal dimuat. Tempel koordinat saja.';
 
   function draw(){
+    if (marker){ marker.remove(); circle.remove(); marker = null; }
     if (!map || !point) return;
-    if (marker){ marker.remove(); circle.remove(); }
     marker = L.circleMarker(point, {radius:6, color:'#d00'}).addTo(map);
     circle = L.circle(point, {radius:+$('radius').value}).addTo(map);
   }
   function setPoint(lat,lng,zoom){
     point = [+lat.toFixed(6), +lng.toFixed(6)];
     $('picked').textContent = '✅ Titik: ' + point.join(', ');
-    $('out').classList.add('hide');
-    draw();
+    invalidate(); draw();
     if (map && zoom) map.setView(point, 17);
   }
-  $('radius').onchange = () => { draw(); $('out').classList.add('hide'); };
-  ['text','from','place'].forEach(i => $(i).addEventListener('input', () => $('out').classList.add('hide')));
+  $('radius').onchange = () => { draw(); invalidate(); };
+  ['text','from','place','when'].forEach(i => $(i).addEventListener('input', invalidate));
 
   $('useLoc').onclick = () => {
     const raw = $('loc').value, p = parseLocation(raw);
@@ -217,19 +287,188 @@ function startCreator(){
       e => alert(geoError(e)), {enableHighAccuracy:true, timeout:20000});
   };
 
-  $('make').onclick = () => {
-    const m = $('text').value.trim();
-    if (!m) return alert('Pesan masih kosong.');
-    if (!point) return alert('Pilih titik lokasi dulu.');
-    const data = {m, f:$('from').value.trim(), p:$('place').value.trim(), a:point[0], o:point[1], r:+$('radius').value};
-    const link = location.href.split('#')[0] + '#p=' + pack(data);
-    $('link').value = link;
-    $('preview').href = link;
-    $('wa').href = 'https://wa.me/?text=' + encodeURIComponent('Ada pesan rahasia untukmu. Buka di lokasinya:\n' + link);
-    $('warn').textContent = location.protocol === 'https:' ? '' : '⚠️ Link ini baru bisa dikirim setelah file diunggah ke hosting HTTPS (misalnya GitHub Pages).';
-    $('out').classList.remove('hide');
+  /* Foto & suara */
+  function showMedia(id, delId, blob){
+    const el = $(id);
+    if (el.src) URL.revokeObjectURL(el.src);
+    if (blob) el.src = URL.createObjectURL(blob); else el.removeAttribute('src');
+    el.classList.toggle('hide', !blob);
+    $(delId).classList.toggle('hide', !blob);
+  }
+  const setPhoto = blob => { photo = blob; showMedia('photoPrev', 'photoDel', blob); invalidate(); };
+  const setAudio = blob => { audio = blob; showMedia('audioPrev', 'audioDel', blob); invalidate(); };
+
+  // Foto diperkecil agar cepat diunggah.
+  async function shrink(file){
+    const url = URL.createObjectURL(file), img = new Image();
+    try {
+      img.src = url; await img.decode();
+      const k = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, 0, 0, c.width, c.height);
+      const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .8));
+      if (!blob) throw new Error('gagal');
+      return blob;
+    } finally { URL.revokeObjectURL(url); }
+  }
+  $('photo').onchange = () => {
+    const f = $('photo').files[0];
+    if (!f) return;
+    const seq = ++photoSeq;
+    invalidate();
+    photoJob = shrink(f)
+      .then(b => { if (seq === photoSeq) setPhoto(b); })
+      .catch(() => { if (seq === photoSeq){ $('photo').value = ''; alert('Foto tidak bisa dibaca. Pakai JPG atau PNG.'); } })
+      .finally(() => { if (seq === photoSeq) photoJob = null; });
+  };
+  $('photoDel').onclick = () => { photoSeq++; photoJob = null; $('photo').value = ''; setPhoto(null); };
+  $('audioFile').onchange = () => {
+    const f = $('audioFile').files[0];
+    if (!f) return;
+    if (f.size > MAX_AUDIO || !f.type.startsWith('audio/')){ $('audioFile').value = ''; return alert('Pilih file suara maksimal 2,5 MB.'); }
+    setAudio(f);
+  };
+  $('audioDel').onclick = () => { $('audioFile').value = ''; setAudio(null); };
+
+  $('record').onclick = async () => {
+    if (recorder) return recorder.stop();
+    if (!navigator.mediaDevices || !window.MediaRecorder) return alert('Browser ini tidak bisa merekam. Pilih file suara saja.');
+    $('record').disabled = true;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+      const chunks = [];
+      recorder = new MediaRecorder(stream, {audioBitsPerSecond:32000});
+      recorder.ondataavailable = e => chunks.push(e.data);
+      recorder.onstop = () => {
+        clearTimeout(recTimer);
+        stream.getTracks().forEach(t => t.stop());
+        const blob = new Blob(chunks, {type:recorder.mimeType || chunks[0]?.type || 'audio/webm'});
+        recorder = null;
+        $('record').textContent = '🎙️ Rekam suara';
+        $('audioFile').value = '';
+        if (!blob.size || blob.size > MAX_AUDIO) return alert('Rekaman gagal atau terlalu besar.');
+        setAudio(blob);
+      };
+      recorder.start();
+      recTimer = setTimeout(() => recorder && recorder.stop(), 60000);
+      $('record').textContent = '⏹️ Berhenti merekam';
+    } catch(e) { recorder = null; alert('Mikrofon tidak bisa dipakai. Cek izin browser.'); }
+    $('record').disabled = false;
   };
 
+  /* Misi berantai */
+  const hasDraft = () => !!($('text').value.trim() || $('place').value.trim() || $('when').value || point || photo || audio || photoJob || recorder);
+
+  // null = form kosong, false = belum lengkap, objek = satu titik
+  async function readDraft(){
+    if (recorder){ alert('Hentikan rekaman dulu.'); return false; }
+    if (photoJob) await photoJob;
+    if (!hasDraft()) return null;
+    const m = $('text').value.trim();
+    if (!m && !photo && !audio){ alert('Pesan masih kosong.'); return false; }
+    if (!point){ alert('Pilih titik lokasi dulu.'); return false; }
+    const t = $('when').value ? new Date($('when').value).getTime() : 0;
+    return {m, p:$('place').value.trim(), a:point[0], o:point[1], r:+$('radius').value, t:t || 0, photo, audio};
+  }
+  function fill(s){
+    $('text').value = s ? s.m : '';
+    $('place').value = s ? s.p : '';
+    $('loc').value = ''; $('q').value = ''; $('results').textContent = '';
+    if (s) $('radius').value = s.r;
+    $('when').value = s && s.t ? new Date(s.t - new Date(s.t).getTimezoneOffset() * 60000).toISOString().slice(0,16) : '';
+    photoSeq++; photoJob = null; $('photo').value = ''; $('audioFile').value = '';
+    setPhoto(s ? s.photo : null); setAudio(s ? s.audio : null);
+    point = null; $('picked').textContent = 'Titik belum dipilih.'; draw();
+    if (s) setPoint(s.a, s.o, true);
+  }
+  function renderStops(){
+    $('stopsCard').classList.toggle('hide', !stops.length);
+    $('stepTitle').textContent = 'Titik ' + ((editIndex ?? stops.length) + 1);
+    const box = $('stops'); box.textContent = '';
+    stops.forEach((s,i) => {
+      const d = document.createElement('div'); d.className = 'stop';
+      const t = document.createElement('div');
+      t.textContent = (i+1) + '. ' + (s.p || s.a + ', ' + s.o) + (s.photo ? ' 🖼️' : '') + (s.audio ? ' 🎙️' : '') + (s.t ? ' ⏳' : '');
+      const row = document.createElement('div'); row.className = 'row';
+      [['Ubah', () => {
+        if (hasDraft()) return alert('Simpan dulu isian sekarang lewat "Tambah titik berikutnya".');
+        stops.splice(i, 1); editIndex = i; fill(s); renderStops();
+      }], ['Hapus', () => {
+        stops.splice(i, 1);
+        if (editIndex !== null && i < editIndex) editIndex--;
+        invalidate(); renderStops();
+      }]].forEach(([label, fn]) => {
+        const b = document.createElement('button'); b.className = 'alt'; b.textContent = label; b.onclick = fn; row.appendChild(b);
+      });
+      d.append(t, row); box.appendChild(d);
+    });
+  }
+  $('addStop').onclick = async () => {
+    const s = await readDraft();
+    if (s === false) return;
+    if (!s) return alert('Isi pesan dan titiknya dulu.');
+    if (editIndex === null && stops.length >= MAX_STOPS - 1) return alert('Maksimal ' + MAX_STOPS + ' titik. Tekan "Buat link pesan".');
+    stops.splice(editIndex ?? stops.length, 0, s);
+    editIndex = null; fill(null); renderStops();
+    $('stepTitle').scrollIntoView({behavior:'smooth'});
+  };
+
+  /* Link */
+  $('make').onclick = async () => {
+    const draft = await readDraft();
+    if (draft === false) return;
+    const all = stops.slice();
+    if (draft) all.splice(editIndex ?? all.length, 0, draft);
+    if (!all.length) return alert('Pesan masih kosong.');
+    if (all.length > MAX_STOPS) return alert('Maksimal ' + MAX_STOPS + ' titik.');
+    const startRev = rev, from = $('from').value.trim();
+    const clean = s => { const c = {m:s.m, p:s.p, a:s.a, o:s.o, r:s.r}; if (s.t) c.t = s.t; return c; };
+    const base = location.href.split('#')[0];
+    let link = base + '#p=' + pack({f:from, s:all.map(clean)});
+    let stored = false;
+    $('make').disabled = true;
+    try {
+      if (all.some(s => s.photo || s.audio) || link.length > MAX_INLINE){
+        if (!window.crypto?.subtle) throw new Error('Buka aplikasi lewat HTTPS');
+        $('progress').textContent = 'Mengunggah...';
+        const key = await crypto.subtle.generateKey({name:'AES-GCM', length:128}, true, ['encrypt']);
+        const list = [];
+        for (const s of all){
+          const c = clean(s);
+          if (s.photo) c.i = [await upload(await s.photo.arrayBuffer(), key), 'image/jpeg'];
+          if (s.audio) c.u = [await upload(await s.audio.arrayBuffer(), key), s.audio.type];
+          list.push(c);
+        }
+        const id = await upload(new TextEncoder().encode(JSON.stringify({f:from, s:list})), key);
+        link = base + '#s=' + id + '.' + b64(new Uint8Array(await crypto.subtle.exportKey('raw', key)));
+        stored = true;
+      }
+      if (rev !== startRev){ $('progress').textContent = 'Isian berubah, tekan tombol lagi.'; return; }
+      $('progress').textContent = '';
+      $('link').value = link;
+      $('preview').href = link;
+      $('wa').href = 'https://wa.me/?text=' + encodeURIComponent((all.length > 1 ? 'Ada misi rahasia untukmu (' + all.length + ' titik):\n' : 'Ada pesan rahasia untukmu. Buka di lokasinya:\n') + link);
+      $('warn').textContent = location.protocol === 'https:' ? (stored ? 'Pesan disimpan online dalam bentuk terenkripsi. Kirim link secara utuh.' : '') : '⚠️ Link ini baru bisa dikirim setelah file diunggah ke hosting HTTPS (misalnya GitHub Pages).';
+      let qrOk = true;
+      try { drawQR($('qr'), link); } catch(e) { qrOk = false; }
+      $('qr').classList.toggle('hide', !qrOk);
+      $('qrSave').classList.toggle('hide', !qrOk);
+      $('copy').textContent = 'Salin link';
+      $('out').classList.remove('hide');
+      $('out').scrollIntoView({behavior:'smooth'});
+    } catch(e) {
+      $('progress').textContent = '❌ Gagal mengunggah: ' + e.message + '. Cek internet lalu coba lagi.';
+    } finally { $('make').disabled = false; }
+  };
+
+  $('qrSave').onclick = () => {
+    const a = document.createElement('a');
+    a.href = $('qr').toDataURL('image/png'); a.download = 'pesan-titik-qr.png';
+    document.body.appendChild(a); a.click(); a.remove();
+  };
   $('copy').onclick = async () => {
     try { await navigator.clipboard.writeText($('link').value); $('copy').textContent = 'Tersalin ✓'; }
     catch(e) { $('link').select(); $('copy').textContent = 'Salin manual teks di atas'; }
@@ -237,56 +476,142 @@ function startCreator(){
 }
 
 /* ---------- Penerima ---------- */
-function startReceiver(code){
+async function startReceiver(type, code){
   $('receiver').classList.remove('hide');
   $('new').href = location.href.split('#')[0];
-  let d;
+  const fail = text => { $('status').textContent = text; $('dist').classList.add('hide'); };
+  let d, key = null;
   try {
-    d = unpack(code);
-    if (typeof d.m !== 'string' || !valid(d.a, d.o) || !(d.r > 0)) throw 0;
-  } catch(e) {
-    $('status').textContent = 'Link rusak atau tidak lengkap.';
-    $('track').classList.add('hide');
-    return;
-  }
-  $('rfrom').textContent = d.f ? 'Dari: ' + d.f : '';
-  $('rplace').textContent = d.p || 'Lokasi rahasia';
-  $('rrad').textContent = 'Terbuka dalam jarak ' + d.r + ' meter dari titik.';
-  $('nav').href = 'https://www.google.com/maps/search/?api=1&query=' + d.a + ',' + d.o;
-  $('nav').classList.remove('hide');
+    if (type === 's'){
+      const [id, k] = code.split('.');
+      if (!/^[0-9a-f]{32}$/.test(id) || !k) throw 0;
+      if (!window.crypto?.subtle) return fail('Buka link ini lewat HTTPS.');
+      key = await crypto.subtle.importKey('raw', unb64(k), 'AES-GCM', false, ['decrypt']);
+      let bytes;
+      try { bytes = await download(id, key); }
+      catch(e) { return fail('Pesan tidak bisa dimuat. Cek internet dan pastikan link utuh, lalu muat ulang.'); }
+      d = JSON.parse(new TextDecoder().decode(bytes));
+    } else d = unpack(code);
+    if (!Array.isArray(d.s)) d = {f:d.f, s:[d]}; // format link versi awal
+    if (!d.s.length || !d.s.every(s => typeof s.m === 'string' && valid(s.a, s.o) && s.r > 0)) throw 0;
+  } catch(e) { return fail('Link rusak atau tidak lengkap.'); }
 
-  let watch = null;
+  const total = d.s.length, store = 'pt:' + location.hash;
+  let done = 0, watch = null, last = null;
+  try { done = Math.min(total, Math.max(0, parseInt(localStorage.getItem(store), 10) || 0)); } catch(e) {}
+  $('rfrom').textContent = d.f ? 'Dari: ' + d.f : '';
+
+  function addMedia(card, ref, tag){
+    if (!Array.isArray(ref) || !/^[0-9a-f]{32}$/.test(ref[0]) || !key) return;
+    const box = document.createElement('div');
+    card.appendChild(box);
+    const load = async () => {
+      box.textContent = tag === 'img' ? 'Memuat foto...' : 'Memuat suara...';
+      try {
+        const mime = tag === 'img' ? 'image/jpeg' : (/^audio\/[\w.+-]+/.test(ref[1]) ? ref[1] : 'audio/webm');
+        const url = URL.createObjectURL(new Blob([await download(ref[0], key)], {type:mime}));
+        const el = document.createElement(tag);
+        el.src = url;
+        if (tag === 'img'){ el.className = 'media'; el.alt = 'Foto rahasia'; } else el.controls = true;
+        box.textContent = ''; box.appendChild(el);
+      } catch(e) {
+        box.textContent = '';
+        const b = document.createElement('button'); b.className = 'alt'; b.textContent = 'Gagal memuat. Coba lagi'; b.onclick = load;
+        box.appendChild(b);
+      }
+    };
+    load();
+  }
+  function addOpened(i){
+    const s = d.s[i];
+    const card = document.createElement('div'); card.className = 'card open';
+    const head = document.createElement('div'); head.className = 'mut';
+    head.textContent = '✅ ' + (total > 1 ? 'Titik ' + (i+1) + (s.p ? ': ' + s.p : '') : 'Pesan terbuka');
+    const msg = document.createElement('div'); msg.className = 'msg'; msg.textContent = s.m;
+    card.append(head, msg);
+    addMedia(card, s.i, 'img'); addMedia(card, s.u, 'audio');
+    $('opened').appendChild(card);
+    return card;
+  }
+  function finish(){
+    $('current').classList.add('hide'); $('next').classList.add('hide');
+    $('new').classList.remove('hide');
+  }
+  function stopWatch(){
+    if (watch !== null) navigator.geolocation.clearWatch(watch);
+    watch = null; last = null;
+  }
+  function showCurrent(){
+    const s = d.s[done];
+    $('current').classList.remove('hide'); $('next').classList.add('hide');
+    $('rstep').textContent = total > 1 ? 'Titik ' + (done+1) + ' dari ' + total : '';
+    $('rplace').textContent = s.p || 'Lokasi rahasia';
+    $('rrad').textContent = 'Terbuka dalam jarak ' + s.r + ' meter dari titik.';
+    $('rtime').textContent = s.t ? '⏳ Mulai bisa dibuka: ' + fmtTime(s.t) : '';
+    $('dist').textContent = '—';
+    $('arrow').classList.add('hide');
+    $('status').textContent = 'Tekan tombol di bawah lalu izinkan akses lokasi.';
+    $('track').classList.remove('hide');
+    $('nav').href = 'https://www.google.com/maps/search/?api=1&query=' + s.a + ',' + s.o;
+    $('nav').classList.remove('hide');
+  }
+  function countdown(ms){
+    let x = Math.ceil(ms / 1000);
+    const h = Math.floor(x / 3600), m = Math.floor(x % 3600 / 60), sec = x % 60;
+    return (h >= 24 ? Math.floor(h/24) + ' hari ' + (h%24) + ' jam ' : h ? h + ' jam ' : '') + m + ' menit ' + sec + ' detik';
+  }
+  function evaluate(){
+    if (!last || watch === null || done >= total) return;
+    const s = d.s[done];
+    const {latitude:la, longitude:lo, accuracy:acc} = last.coords;
+    const m = distance(la, lo, s.a, s.o);
+    $('dist').textContent = m < 1000 ? Math.round(m) + ' m' : (m/1000).toFixed(1) + ' km';
+    $('arrow').classList.remove('hide');
+    // emoji panah dasar mengarah ke atas = utara
+    $('arrow').style.transform = 'rotate(' + bearing(la, lo, s.a, s.o) + 'deg)';
+    const accurate = acc <= s.r + 100, wait = (s.t || 0) - Date.now();
+    const near = m <= s.r && accurate;
+    if (near && wait <= 0){
+      stopWatch();
+      const card = addOpened(done);
+      done++;
+      try { localStorage.setItem(store, done); } catch(e) {}
+      if (done >= total){
+        finish();
+        if (total > 1){ const p = document.createElement('h1'); p.textContent = '🎉 Misi selesai!'; $('opened').appendChild(p); }
+      } else {
+        $('current').classList.add('hide');
+        $('next').textContent = 'Lanjut ke titik ' + (done+1) + ' →';
+        $('next').classList.remove('hide');
+      }
+      if (navigator.vibrate) navigator.vibrate([100,50,200]);
+      card.scrollIntoView({behavior:'smooth'});
+      return;
+    }
+    $('status').textContent = wait > 0
+      ? (near ? 'Kamu sudah di titiknya. ' : '') + 'Terbuka dalam ' + countdown(wait) + '.'
+      : (accurate ? 'Dekati titiknya. Panah: atas = utara.' : 'Sinyal GPS kurang akurat, coba ke area terbuka.') + ' Akurasi ±' + Math.round(acc) + ' m.';
+  }
+
   $('track').onclick = () => {
     if (!navigator.geolocation){ $('status').textContent = 'Browser tidak mendukung lokasi.'; return; }
-    if (watch !== null) navigator.geolocation.clearWatch(watch);
+    stopWatch();
     $('status').textContent = 'Mencari lokasi...';
-    watch = navigator.geolocation.watchPosition(pos => {
-      const {latitude:la, longitude:lo, accuracy:acc} = pos.coords;
-      const m = distance(la, lo, d.a, d.o);
-      $('dist').textContent = m < 1000 ? Math.round(m) + ' m' : (m/1000).toFixed(1) + ' km';
-      $('arrow').classList.remove('hide');
-      // emoji panah dasar mengarah ke atas = utara
-      $('arrow').style.transform = 'rotate(' + bearing(la, lo, d.a, d.o) + 'deg)';
-      const accurate = acc <= d.r + 100;
-      if (m <= d.r && accurate){
-        navigator.geolocation.clearWatch(watch); watch = null;
-        $('msg').textContent = d.m;
-        $('box').classList.remove('hide');
-        $('new').classList.remove('hide');
-        $('arrow').classList.add('hide');
-        $('track').classList.add('hide');
-        $('status').textContent = 'Kamu sudah sampai!';
-        if (navigator.vibrate) navigator.vibrate([100,50,200]);
-        $('box').scrollIntoView({behavior:'smooth'});
-      } else {
-        $('status').textContent = (accurate ? 'Dekati titiknya. Panah: atas = utara.' : 'Sinyal GPS kurang akurat, coba ke area terbuka.') + ' Akurasi ±' + Math.round(acc) + ' m.';
-      }
-    }, e => { $('status').textContent = geoError(e); }, {enableHighAccuracy:true, maximumAge:5000, timeout:30000});
+    watch = navigator.geolocation.watchPosition(pos => { last = pos; evaluate(); },
+      e => { last = null; $('status').textContent = geoError(e); },
+      {enableHighAccuracy:true, maximumAge:5000, timeout:30000});
   };
+  $('next').onclick = showCurrent;
+  // Setelah aplikasi ditinggal, ambil ulang posisi agar tidak memakai lokasi lama.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && watch !== null) $('track').onclick(); });
+  setInterval(() => { if (done < total && d.s[done].t) evaluate(); }, 1000);
+
+  for (let i = 0; i < done; i++) addOpened(i);
+  done >= total ? finish() : showCurrent();
 }
 
-const hash = location.hash.match(/^#p=(.+)$/);
-hash ? startReceiver(hash[1]) : startCreator();
+const hash = location.hash.match(/^#([ps])=(.+)$/);
+hash ? startReceiver(hash[1], hash[2]) : startCreator();
 addEventListener('hashchange', () => location.reload());
 </script>
 </body>
