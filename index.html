@@ -3,127 +3,243 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#FBDCD3">
 <title>Pesan Titik</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Nunito:wght@400;600;800&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-:root{--bg:#0b1020;--card:#151c33;--line:#2a3558;--text:#eef2ff;--mut:#9aa6c8;--acc:#ffb020;--ok:#35d07f}
+:root{color-scheme:light;--bg:#fbdcd3;--paper:#fffbf9;--ink:#34152e;--mut:#6e4a63;--seal:#b3234a;--blue:#24579c;--field:#9c6b7c;--line:#e4b4ac;--soft:#fdeeea;--ok:#1f6b45;
+  --air:repeating-linear-gradient(-45deg,var(--seal) 0 10px,var(--paper) 10px 18px,var(--blue) 18px 28px,var(--paper) 28px 36px);
+  --hand:'Kalam','Comic Neue',cursive}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif}
 main{max-width:480px;margin:auto;padding:16px}
-h1{font-size:22px;margin:8px 0}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
-label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
-input,textarea,select{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:#0e1429;color:var(--text);font:inherit}
-button,a.btn{display:block;width:100%;padding:12px;margin-top:8px;border:0;border-radius:10px;background:var(--acc);color:#1b1200;font:600 15px system-ui;text-align:center;text-decoration:none;cursor:pointer}
-button.alt,a.alt{background:#26315a;color:var(--text)}
-button:disabled{opacity:.6}
-#map{height:260px;border-radius:10px;margin-top:8px;z-index:0}
-.mut{color:var(--mut);font-size:13px}
+h1{font-size:28px;line-height:1.2;font-weight:800;margin:0}
+h2{font-size:20px;font-weight:800;margin:16px 0 0}
+header{display:flex;gap:12px;align-items:center;margin:8px 0 16px}
+header svg{flex:none;width:52px;height:38px}
+header .mut{margin-top:2px}
+label{display:block;font-weight:600;font-size:14px;margin:16px 0 6px}
+label:first-child{margin-top:0}
+input,textarea,select{width:100%;min-height:48px;padding:11px 12px;border-radius:10px;border:1.5px solid var(--field);background:#fff;color:var(--ink);font:inherit}
+input::placeholder,textarea::placeholder{color:#82607a;opacity:1}
+input[type=file]{font-size:14px;padding:9px}
+#text{display:block;font:20px/32px var(--hand);padding:6px 12px;min-height:172px;resize:vertical;background:linear-gradient(transparent 31px,#efd3ce 31px) 0 6px/100% 32px local #fff}
+button,a.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;padding:11px 16px;margin-top:12px;border:2px solid var(--seal);border-radius:999px;background:var(--seal);color:#fff;font:800 16px/1.3 Nunito,system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer;touch-action:manipulation}
+button.alt,a.alt{background:transparent;color:var(--seal)}
+button:active,a.btn:active{transform:translateY(1px)}
+button:disabled{opacity:.6;cursor:default}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.ico{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sheet{background:var(--paper);border-radius:6px 6px 18px 18px;padding:18px 16px;margin:12px 0;box-shadow:0 8px 24px -14px #6b1f3a80}
+.mut{color:var(--mut);font-size:14px}
 .hide{display:none!important}
-#dist{font-size:44px;font-weight:800;text-align:center}
-#arrow{font-size:56px;text-align:center;transition:transform .4s;line-height:1.2}
-.msg{white-space:pre-wrap;overflow-wrap:anywhere;font-size:19px}
-.open{border-color:var(--ok);animation:pop .5s}
-@keyframes pop{from{transform:scale(.8);opacity:0}}
-#results button{text-align:left;font-weight:400;font-size:13px}
-img.media,#photoPrev{display:block;max-width:100%;border-radius:10px;margin-top:8px}
-audio{width:100%;margin-top:8px}
-.stop{border-top:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}
+
+/* Langkah */
+#steps{display:flex;margin:12px 0 0;padding:0;list-style:none;scroll-margin-top:8px}
+#steps li{flex:1;position:relative}
+#steps li+li::before{content:'';position:absolute;top:17px;right:calc(50% + 24px);left:calc(-50% + 24px);border-top:2px dashed var(--field)}
+#steps button{flex-direction:column;gap:2px;margin:0;padding:0;min-height:60px;border:0;border-radius:10px;background:none;color:var(--mut);font-size:14px}
+#steps b{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;border:2px solid var(--field);background:var(--paper);color:var(--mut)}
+#steps [aria-current]{color:var(--ink)}
+#steps [aria-current] b{background:var(--seal);border-color:var(--seal);color:#fff}
+
+details{margin-top:12px;border:1.5px dashed var(--field);border-radius:12px;padding:0 12px}
+details[open]{padding-bottom:12px}
+summary{display:flex;align-items:center;gap:10px;min-height:48px;font-weight:800;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:'+';margin-left:auto;font-size:24px;color:var(--seal)}
+details[open] summary::after{content:'\2212'}
+summary small{font-weight:600;color:var(--ok)}
+
+.inline{display:flex;gap:8px}
+.inline input{flex:1;min-width:0}
+.inline button{width:auto;margin:0;flex:none}
+#map:not(.leaflet-container){padding:12px}
+#map{height:260px;border-radius:12px;margin-top:12px;z-index:0;background:var(--soft)}
+#picked{margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--soft);font-size:14px;overflow-wrap:anywhere}
+#picked.ok{color:var(--ok);font-weight:800}
+#results button{justify-content:flex-start;text-align:left;font-weight:600;font-size:14px;border-radius:12px;border-width:1.5px;margin-top:8px}
+#progress:not(:empty){margin-top:10px}
+#progress.error{color:var(--seal);font-weight:800}
+#summary p{margin:0 0 4px;overflow-wrap:anywhere}
+#summary{padding-bottom:12px;border-bottom:2px dashed var(--line);margin-bottom:16px}
+.stop{border-top:2px dashed var(--line);padding:10px 0;margin-top:10px;overflow-wrap:anywhere}
 .row{display:flex;gap:8px}
-#qr{display:block;width:100%;max-width:260px;margin:12px auto 0;border-radius:8px;image-rendering:pixelated}
-footer{text-align:center;color:var(--mut);font-size:12px;padding:16px}
+.row button{margin-top:8px;min-height:44px}
+img.media,#photoPrev{display:block;max-width:100%;border-radius:10px;margin-top:12px}
+audio{width:100%;margin-top:12px}
+#qr{display:block;width:100%;max-width:260px;margin:16px auto 0;border-radius:8px;border:1px solid var(--line);image-rendering:pixelated}
+
+/* Penerima */
+#current{text-align:center}
+#rplace{display:block;font-size:22px;line-height:1.3;font-weight:800;overflow-wrap:anywhere}
+#sealed{display:block;width:100%;max-width:290px;margin:4px auto 18px;filter:drop-shadow(0 10px 12px #6b1f3a30)}
+#radar{display:none;position:relative;width:230px;height:230px;margin:16px auto 8px;border-radius:50%;border:2px solid var(--blue);
+  background:radial-gradient(circle,transparent 0 22%,#24579c55 22.5% 23%,transparent 23.5% 46%,#24579c55 46.5% 47%,transparent 47.5%),var(--soft)}
+#radar::before{content:'U';position:absolute;top:4px;left:0;right:0;font-size:12px;font-weight:800;color:var(--blue)}
+#radar::after{content:'';box-sizing:border-box;position:absolute;top:50%;left:50%;width:20px;height:20px;margin:-10px;border-radius:50%;background:var(--blue);border:3px solid #fff;box-shadow:0 0 0 2px var(--blue)}
+#arrow{position:absolute;inset:0;transition:transform .4s}
+#pin{position:absolute;left:50%;top:10%;width:30px;height:30px;margin:-15px;border-radius:50%;background:var(--seal);border:3px solid #fff;box-shadow:0 3px 8px #6b1f3a66;transition:top .4s}
+#dist{display:none;font-size:48px;line-height:1.2;font-weight:800;font-variant-numeric:tabular-nums}
+.tracking #sealed{display:none}
+.tracking #radar,.tracking #dist{display:block}
+#status{margin-top:12px}
+#rtime:not(:empty){margin-top:6px;font-weight:800;color:var(--blue)}
+.letter{background:var(--air);padding:7px;border-radius:12px;margin:14px 0;scroll-margin-top:8px;box-shadow:0 10px 26px -14px #6b1f3a99}
+.letter>div{background:var(--paper);border-radius:6px;padding:16px}
+.msg{white-space:pre-wrap;overflow-wrap:anywhere;font:22px/1.65 var(--hand);margin-top:8px}
+.msg:empty{display:none}
+.env{display:block;width:180px;margin:0 auto 4px}
+.env *{transform-box:fill-box}
+.env .front{transform-origin:top;transform:scaleY(0)}
+.env .back{transform-origin:bottom}
+.env .note{transform:translateY(-34px)}
+.fresh .front{animation:shut .35s .3s ease-in both}
+.fresh .back{animation:lift .35s .65s ease-out both}
+.fresh .note{animation:rise .6s 1s cubic-bezier(.2,.8,.3,1.2) both}
+.fresh .env~*{animation:show .5s 1.35s both}
+@keyframes shut{from{transform:scaleY(1)}}
+@keyframes lift{from{transform:scaleY(0)}}
+@keyframes rise{from{transform:translateY(0)}}
+@keyframes show{from{opacity:0;transform:translateY(8px)}}
+#opened h2{text-align:center;margin:20px 0}
+footer{text-align:center;color:var(--mut);font-size:13px;padding:16px}
+@media (max-width:360px){.inline{flex-wrap:wrap}.inline button{width:100%}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
 <main>
 
-<section id="creator" class="hide">
-  <h1>📍 Pesan Titik</h1>
-  <div class="mut">Pesan yang baru bisa dibuka di lokasi tertentu.</div>
+<svg class="hide" aria-hidden="true">
+  <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/></symbol>
+</svg>
 
-  <div class="card hide" id="stopsCard">
+<section id="creator" class="hide">
+  <header>
+    <svg viewBox="0 0 52 38" aria-hidden="true"><rect x="1" y="1" width="50" height="36" rx="5" fill="#fffbf9" stroke="#34152e" stroke-width="2"/><path d="M2 3l24 19L50 3" fill="none" stroke="#34152e" stroke-width="2"/><circle cx="26" cy="23" r="7" fill="#b3234a"/></svg>
+    <div><h1>Pesan Titik</h1><div class="mut">Surat yang baru terbuka di tempat pilihanmu.</div></div>
+  </header>
+
+  <div class="sheet hide" id="stopsCard">
     <strong>Misi berantai</strong>
     <div id="stops"></div>
   </div>
 
-  <div class="card">
-    <strong id="stepTitle">Titik 1</strong>
-    <label for="text">Pesan rahasia</label>
-    <textarea id="text" rows="4" maxlength="500" placeholder="Tulis pesan..."></textarea>
-    <label for="photo">Foto rahasia (opsional)</label>
-    <input id="photo" type="file" accept="image/*">
-    <img id="photoPrev" class="hide" alt="Pratinjau foto">
-    <button class="alt hide" id="photoDel">Hapus foto</button>
-    <label>Suara rahasia (opsional, maks. 60 detik)</label>
-    <button class="alt" id="record">🎙️ Rekam suara</button>
-    <label for="audioFile">atau pilih file suara (maks. 2,5 MB)</label>
-    <input id="audioFile" type="file" accept="audio/*">
-    <audio id="audioPrev" class="hide" controls></audio>
-    <button class="alt hide" id="audioDel">Hapus suara</button>
+  <h2 id="stepTitle" class="hide">Titik 1</h2>
+  <ol id="steps">
+    <li><button type="button" id="tab1" aria-current="step"><b>1</b>Pesan</button></li>
+    <li><button type="button" id="tab2"><b>2</b>Lokasi</button></li>
+    <li><button type="button" id="tab3"><b>3</b>Kirim</button></li>
+  </ol>
+
+  <div id="s1">
+    <div class="sheet">
+      <label for="text">Pesan rahasia</label>
+      <textarea id="text" rows="5" maxlength="500" placeholder="Tulis suratmu di sini..."></textarea>
+      <details id="photoBox">
+        <summary><svg class="ico" aria-hidden="true"><use href="#i-photo"/></svg>Tambah foto <small id="photoOn" class="hide">terpasang</small></summary>
+        <label for="photo">Pilih foto</label>
+        <input id="photo" type="file" accept="image/*">
+        <img id="photoPrev" class="hide" alt="Pratinjau foto">
+        <button class="alt hide" id="photoDel">Hapus foto</button>
+      </details>
+      <details id="voiceBox">
+        <summary><svg class="ico" aria-hidden="true"><use href="#i-mic"/></svg>Tambah suara <small id="audioOn" class="hide">terpasang</small></summary>
+        <button class="alt" id="record"><svg class="ico" aria-hidden="true"><use href="#i-mic"/></svg><span id="recordLabel">Rekam suara</span></button>
+        <label for="audioFile">Atau pilih file suara (maks. 2,5 MB)</label>
+        <input id="audioFile" type="file" accept="audio/*">
+        <div class="mut">Rekaman berhenti otomatis setelah 60 detik.</div>
+        <audio id="audioPrev" class="hide" controls></audio>
+        <button class="alt hide" id="audioDel">Hapus suara</button>
+      </details>
+    </div>
+    <button id="to2">Lanjut pilih lokasi</button>
   </div>
 
-  <div class="card">
-    <label for="from">Dari (opsional)</label>
-    <input id="from" maxlength="40">
+  <div id="s2" class="hide">
+    <div class="sheet">
+      <label for="loc">Tempel link atau koordinat Google Maps</label>
+      <div class="inline"><input id="loc" placeholder="-6.200000, 106.816666"><button class="alt" id="useLoc">Pakai</button></div>
+      <label for="q">Atau cari tempat</label>
+      <div class="inline"><input id="q" placeholder="KFC Cikarang"><button class="alt" id="search">Cari</button></div>
+      <div id="results"></div>
+      <button class="alt" id="here"><svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg>Pakai lokasi saya sekarang</button>
+      <div id="map"></div>
+      <div class="mut">Ketuk peta untuk memindahkan titik.</div>
+      <div id="picked" role="status">Titik belum dipilih.</div>
+    </div>
+    <div class="sheet">
+      <label for="place">Nama tempat atau petunjuk</label>
+      <input id="place" maxlength="100" placeholder="Temui aku di tempat ayam favorit">
+      <label for="radius">Jarak untuk membuka</label>
+      <select id="radius">
+        <option value="50">50 meter (di luar ruangan)</option>
+        <option value="100" selected>100 meter (disarankan)</option>
+        <option value="250">250 meter</option>
+        <option value="500">500 meter</option>
+      </select>
+      <label for="when">Baru bisa dibuka mulai (opsional)</label>
+      <input id="when" type="datetime-local">
+    </div>
+    <button id="to3">Lanjut ke pengiriman</button>
   </div>
 
-  <div class="card">
-    <label for="loc">Tempel link / koordinat Google Maps</label>
-    <input id="loc" placeholder="-6.200000, 106.816666">
-    <button class="alt" id="useLoc">Pakai titik ini</button>
-    <label for="q">atau cari tempat</label>
-    <input id="q" placeholder="KFC Cikarang">
-    <button class="alt" id="search">Cari</button>
-    <div id="results"></div>
-    <button class="alt" id="here">Pakai lokasi saya sekarang</button>
-    <div id="map"></div>
-    <div class="mut">Bisa juga ketuk peta untuk memindahkan titik.</div>
-    <div id="picked" role="status">Titik belum dipilih.</div>
-  </div>
+  <div id="s3" class="hide">
+    <div class="sheet">
+      <div id="summary"></div>
+      <label for="from">Dari (opsional)</label>
+      <input id="from" maxlength="40" placeholder="Nama kamu">
+      <button id="make"><svg class="ico" aria-hidden="true"><use href="#i-send"/></svg>Buat link pesan</button>
+      <button class="alt" id="addStop"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>Tambah titik berikutnya</button>
+      <div class="mut" id="progress" role="status"></div>
+    </div>
 
-  <div class="card">
-    <label for="place">Nama tempat / petunjuk</label>
-    <input id="place" maxlength="100" placeholder="Temui aku di tempat ayam favorit">
-    <label for="radius">Jarak untuk membuka</label>
-    <select id="radius">
-      <option value="50">50 meter (di luar ruangan)</option>
-      <option value="100" selected>100 meter (disarankan)</option>
-      <option value="250">250 meter</option>
-      <option value="500">500 meter</option>
-    </select>
-    <label for="when">Baru bisa dibuka mulai (opsional)</label>
-    <input id="when" type="datetime-local">
-    <button class="alt" id="addStop">➕ Tambah titik berikutnya</button>
-    <button id="make">Buat link pesan</button>
-    <div class="mut" id="progress" role="status"></div>
-  </div>
-
-  <div class="card hide" id="out">
-    <label for="link">Link pesan</label>
-    <input id="link" readonly>
-    <div class="mut" id="warn"></div>
-    <a class="btn" id="wa" target="_blank" rel="noopener">Kirim lewat WhatsApp</a>
-    <button class="alt" id="copy">Salin link</button>
-    <a class="btn alt" id="preview" target="_blank" rel="noopener">Coba buka</a>
-    <canvas id="qr" aria-label="QR code link pesan"></canvas>
-    <button class="alt" id="qrSave">Unduh QR</button>
+    <div class="sheet hide" id="out">
+      <label for="link">Link pesan</label>
+      <input id="link" readonly>
+      <div class="mut" id="warn"></div>
+      <a class="btn" id="wa" target="_blank" rel="noopener">Kirim lewat WhatsApp</a>
+      <button class="alt" id="copy">Salin link</button>
+      <a class="btn alt" id="preview" target="_blank" rel="noopener">Coba buka</a>
+      <canvas id="qr" aria-label="QR code link pesan"></canvas>
+      <button class="alt" id="qrSave">Unduh QR</button>
+    </div>
   </div>
 </section>
 
 <section id="receiver" class="hide">
-  <h1>🔒 Ada pesan untukmu</h1>
-  <div class="mut" id="rfrom"></div>
+  <header>
+    <svg viewBox="0 0 52 38" aria-hidden="true"><rect x="1" y="1" width="50" height="36" rx="5" fill="#fffbf9" stroke="#34152e" stroke-width="2"/><path d="M2 3l24 19L50 3" fill="none" stroke="#34152e" stroke-width="2"/><circle cx="26" cy="23" r="7" fill="#b3234a"/></svg>
+    <div><h1>Ada pesan untukmu</h1><div class="mut" id="rfrom"></div></div>
+  </header>
   <div id="opened"></div>
   <button class="hide" id="next"></button>
-  <div class="card" id="current">
+  <div class="sheet" id="current">
+    <svg id="sealed" viewBox="0 0 280 180" role="img" aria-label="Amplop masih tersegel">
+      <defs><pattern id="air" width="36" height="36" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="36" height="36" fill="#fffbf9"/><rect width="10" height="36" fill="#b3234a"/><rect x="18" width="10" height="36" fill="#24579c"/></pattern></defs>
+      <rect width="280" height="180" rx="10" fill="url(#air)"/>
+      <rect x="10" y="10" width="260" height="160" rx="4" fill="#fdeeea"/>
+      <path d="M10 170l104-80M270 170L166 90" fill="none" stroke="#d99d97" stroke-width="2"/>
+      <path d="M10 10l130 100L270 10z" fill="#fbdcd3" stroke="#d99d97" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="140" cy="106" r="28" fill="#b3234a"/><circle cx="140" cy="106" r="22" fill="none" stroke="#e8839b" stroke-width="2"/>
+      <path d="M133 105v-5a7 7 0 0114 0v5" fill="none" stroke="#fff" stroke-width="3"/><rect x="129" y="104" width="22" height="15" rx="3" fill="#fff"/>
+    </svg>
     <div class="mut" id="rstep"></div>
     <strong id="rplace"></strong>
     <div class="mut" id="rrad"></div>
     <div class="mut" id="rtime"></div>
-    <div id="arrow" class="hide">⬆️</div>
+    <div id="radar" aria-hidden="true"><div id="arrow" class="hide"><div id="pin"></div></div></div>
     <div id="dist">—</div>
     <div class="mut" id="status" role="status">Memuat pesan...</div>
-    <button class="hide" id="track">Cek lokasi saya</button>
+    <button class="hide" id="track"><svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg>Cek lokasi saya</button>
     <a class="btn alt hide" id="nav" target="_blank" rel="noopener">Buka titik di Google Maps</a>
   </div>
   <a class="btn alt hide" id="new">Balas pesan</a>
@@ -233,8 +349,35 @@ function startCreator(){
   let photo = null, audio = null, photoJob = null, photoSeq = 0, recorder = null, recTimer = null;
   let stops = [], editIndex = null, rev = 0;
 
+  // Tiga langkah: Pesan, Lokasi, Kirim.
+  function show(n, scroll = true){
+    [1,2,3].forEach(i => {
+      $('s' + i).classList.toggle('hide', i !== n);
+      i === n ? $('tab' + i).setAttribute('aria-current', 'step') : $('tab' + i).removeAttribute('aria-current');
+    });
+    // Peta yang tadinya tersembunyi harus dihitung ulang ukurannya.
+    if (n === 2 && map){ map.invalidateSize(); if (point) map.setView(point, Math.max(map.getZoom(), 15)); }
+    if (n === 3) renderSummary();
+    if (scroll) $('steps').scrollIntoView({behavior:'smooth'});
+  }
+  [1,2,3].forEach(i => $('tab' + i).onclick = () => show(i, false));
+  $('to2').onclick = () => show(2);
+  $('to3').onclick = () => show(3);
+
+  function renderSummary(){
+    const box = $('summary'), text = $('text').value.trim();
+    const extra = [photo && 'foto', audio && 'suara'].filter(Boolean).join(' dan ');
+    const lines = hasDraft() ? [
+      'Pesan: ' + (text ? (text.length > 60 ? text.slice(0,60) + '...' : text) : extra ? 'tanpa teks' : 'belum diisi'),
+      extra && 'Lampiran: ' + extra,
+      'Lokasi: ' + (point ? ($('place').value.trim() || point.join(', ')) + ' (' + $('radius').value + ' m)' : 'belum dipilih'),
+      $('when').value && 'Dibuka mulai: ' + fmtTime($('when').value)
+    ].filter(Boolean) : [stops.length ? stops.length + ' titik siap dikirim.' : 'Isi pesan dan pilih lokasinya dulu.'];
+    box.replaceChildren(...lines.map(l => { const p = document.createElement('p'); p.textContent = l; return p; }));
+  }
+
   // Link lama tidak berlaku lagi begitu isi form berubah.
-  const invalidate = () => { rev++; $('out').classList.add('hide'); $('progress').textContent = ''; };
+  const invalidate = () => { rev++; $('out').classList.add('hide'); $('progress').textContent = ''; $('progress').classList.remove('error'); };
 
   if (window.L){
     map = L.map('map').setView([-6.2, 106.82], 10);
@@ -245,12 +388,13 @@ function startCreator(){
   function draw(){
     if (marker){ marker.remove(); circle.remove(); marker = null; }
     if (!map || !point) return;
-    marker = L.circleMarker(point, {radius:6, color:'#d00'}).addTo(map);
-    circle = L.circle(point, {radius:+$('radius').value}).addTo(map);
+    marker = L.circleMarker(point, {radius:6, color:'#b3234a', fillOpacity:.9}).addTo(map);
+    circle = L.circle(point, {radius:+$('radius').value, color:'#24579c'}).addTo(map);
   }
   function setPoint(lat,lng,zoom){
     point = [+lat.toFixed(6), +lng.toFixed(6)];
-    $('picked').textContent = '✅ Titik: ' + point.join(', ');
+    $('picked').textContent = 'Titik dipilih: ' + point.join(', ');
+    $('picked').classList.add('ok');
     invalidate(); draw();
     if (map && zoom) map.setView(point, 17);
   }
@@ -301,8 +445,8 @@ function startCreator(){
     el.classList.toggle('hide', !blob);
     $(delId).classList.toggle('hide', !blob);
   }
-  const setPhoto = blob => { photo = blob; showMedia('photoPrev', 'photoDel', blob); invalidate(); };
-  const setAudio = blob => { audio = blob; showMedia('audioPrev', 'audioDel', blob); invalidate(); };
+  const setPhoto = blob => { photo = blob; showMedia('photoPrev', 'photoDel', blob); $('photoOn').classList.toggle('hide', !blob); invalidate(); };
+  const setAudio = blob => { audio = blob; showMedia('audioPrev', 'audioDel', blob); $('audioOn').classList.toggle('hide', !blob); invalidate(); };
 
   // Foto diperkecil agar cepat diunggah.
   async function shrink(file){
@@ -353,14 +497,14 @@ function startCreator(){
         stream.getTracks().forEach(t => t.stop());
         const blob = new Blob(chunks, {type:recorder.mimeType || chunks[0]?.type || 'audio/webm'});
         recorder = null;
-        $('record').textContent = '🎙️ Rekam suara';
+        $('recordLabel').textContent = 'Rekam suara';
         $('audioFile').value = '';
         if (!blob.size || blob.size > MAX_AUDIO) return alert('Rekaman gagal atau terlalu besar.');
         setAudio(blob);
       };
       recorder.start();
       recTimer = setTimeout(() => recorder && recorder.stop(), 60000);
-      $('record').textContent = '⏹️ Berhenti merekam';
+      $('recordLabel').textContent = 'Berhenti merekam';
     } catch(e) { recorder = null; alert('Mikrofon tidak bisa dipakai. Cek izin browser.'); }
     $('record').disabled = false;
   };
@@ -370,12 +514,12 @@ function startCreator(){
 
   // null = form kosong, false = belum lengkap, objek = satu titik
   async function readDraft(){
-    if (recorder){ alert('Hentikan rekaman dulu.'); return false; }
+    if (recorder){ show(1); $('voiceBox').open = true; alert('Hentikan rekaman dulu.'); return false; }
     if (photoJob) await photoJob;
     if (!hasDraft()) return null;
     const m = $('text').value.trim();
-    if (!m && !photo && !audio){ alert('Pesan masih kosong.'); return false; }
-    if (!point){ alert('Pilih titik lokasi dulu.'); return false; }
+    if (!m && !photo && !audio){ show(1); alert('Pesan masih kosong.'); return false; }
+    if (!point){ show(2); alert('Pilih titik lokasi dulu.'); return false; }
     const t = $('when').value ? new Date($('when').value).getTime() : 0;
     return {m, p:$('place').value.trim(), a:point[0], o:point[1], r:+$('radius').value, t:t || 0, photo, audio};
   }
@@ -387,25 +531,28 @@ function startCreator(){
     $('when').value = s && s.t ? new Date(s.t - new Date(s.t).getTimezoneOffset() * 60000).toISOString().slice(0,16) : '';
     photoSeq++; photoJob = null; $('photo').value = ''; $('audioFile').value = '';
     setPhoto(s ? s.photo : null); setAudio(s ? s.audio : null);
-    point = null; $('picked').textContent = 'Titik belum dipilih.'; draw();
+    $('photoBox').open = !!(s && s.photo); $('voiceBox').open = !!(s && s.audio);
+    point = null; $('picked').textContent = 'Titik belum dipilih.'; $('picked').classList.remove('ok'); draw();
     if (s) setPoint(s.a, s.o, true);
   }
   function renderStops(){
     $('stopsCard').classList.toggle('hide', !stops.length);
     $('stepTitle').textContent = 'Titik ' + ((editIndex ?? stops.length) + 1);
+    $('stepTitle').classList.toggle('hide', !stops.length && editIndex === null);
     const box = $('stops'); box.textContent = '';
     stops.forEach((s,i) => {
       const d = document.createElement('div'); d.className = 'stop';
       const t = document.createElement('div');
-      t.textContent = (i+1) + '. ' + (s.p || s.a + ', ' + s.o) + (s.photo ? ' 🖼️' : '') + (s.audio ? ' 🎙️' : '') + (s.t ? ' ⏳' : '');
+      const tags = [s.photo && 'foto', s.audio && 'suara', s.t && 'ada jam buka'].filter(Boolean).join(', ');
+      t.textContent = (i+1) + '. ' + (s.p || s.a + ', ' + s.o) + (tags ? ' (' + tags + ')' : '');
       const row = document.createElement('div'); row.className = 'row';
       [['Ubah', () => {
-        if (hasDraft()) return alert('Simpan dulu isian sekarang lewat "Tambah titik berikutnya".');
-        stops.splice(i, 1); editIndex = i; fill(s); renderStops();
+        if (hasDraft()) return alert('Simpan dulu isian sekarang lewat "Tambah titik berikutnya" di langkah Kirim.');
+        stops.splice(i, 1); editIndex = i; fill(s); renderStops(); show(1);
       }], ['Hapus', () => {
         stops.splice(i, 1);
         if (editIndex !== null && i < editIndex) editIndex--;
-        invalidate(); renderStops();
+        invalidate(); renderStops(); renderSummary();
       }]].forEach(([label, fn]) => {
         const b = document.createElement('button'); b.className = 'alt'; b.textContent = label; b.onclick = fn; row.appendChild(b);
       });
@@ -415,11 +562,11 @@ function startCreator(){
   $('addStop').onclick = async () => {
     const s = await readDraft();
     if (s === false) return;
-    if (!s) return alert('Isi pesan dan titiknya dulu.');
+    if (!s){ show(1); return alert('Isi pesan dan titiknya dulu.'); }
     if (editIndex === null && stops.length >= MAX_STOPS - 1) return alert('Maksimal ' + MAX_STOPS + ' titik. Tekan "Buat link pesan".');
     stops.splice(editIndex ?? stops.length, 0, s);
     editIndex = null; fill(null); renderStops();
-    $('stepTitle').scrollIntoView({behavior:'smooth'});
+    show(1);
   };
 
   /* Link */
@@ -428,7 +575,7 @@ function startCreator(){
     if (draft === false) return;
     const all = stops.slice();
     if (draft) all.splice(editIndex ?? all.length, 0, draft);
-    if (!all.length) return alert('Pesan masih kosong.');
+    if (!all.length){ show(1); return alert('Pesan masih kosong.'); }
     if (all.length > MAX_STOPS) return alert('Maksimal ' + MAX_STOPS + ' titik.');
     const startRev = rev, from = $('from').value.trim();
     const clean = s => { const c = {m:s.m, p:s.p, a:s.a, o:s.o, r:s.r}; if (s.t) c.t = s.t; return c; };
@@ -436,6 +583,7 @@ function startCreator(){
     let link = base + '#p=' + pack({f:from, s:all.map(clean)});
     let stored = false;
     $('make').disabled = true;
+    $('progress').classList.remove('error');
     try {
       if (all.some(s => s.photo || s.audio) || link.length > MAX_INLINE){
         if (!window.crypto?.subtle) throw new Error('Buka aplikasi lewat HTTPS');
@@ -457,7 +605,7 @@ function startCreator(){
       $('link').value = link;
       $('preview').href = link;
       $('wa').href = 'https://wa.me/?text=' + encodeURIComponent((all.length > 1 ? 'Ada misi rahasia untukmu (' + all.length + ' titik):\n' : 'Ada pesan rahasia untukmu. Buka di lokasinya:\n') + link);
-      $('warn').textContent = location.protocol === 'https:' ? (stored ? 'Pesan disimpan online dalam bentuk terenkripsi. Kirim link secara utuh.' : '') : '⚠️ Link ini baru bisa dikirim setelah file diunggah ke hosting HTTPS (misalnya GitHub Pages).';
+      $('warn').textContent = location.protocol === 'https:' ? (stored ? 'Pesan disimpan online dalam bentuk terenkripsi. Kirim link secara utuh.' : '') : 'Link ini baru bisa dikirim setelah file diunggah ke hosting HTTPS (misalnya GitHub Pages).';
       let qrOk = true;
       try { drawQR($('qr'), link); } catch(e) { qrOk = false; }
       $('qr').classList.toggle('hide', !qrOk);
@@ -466,7 +614,8 @@ function startCreator(){
       $('out').classList.remove('hide');
       $('out').scrollIntoView({behavior:'smooth'});
     } catch(e) {
-      $('progress').textContent = '❌ Gagal mengunggah: ' + e.message + '. Cek internet lalu coba lagi.';
+      $('progress').classList.add('error');
+      $('progress').textContent = 'Gagal mengunggah: ' + e.message + '. Cek internet lalu coba lagi.';
     } finally { $('make').disabled = false; }
   };
 
@@ -476,7 +625,7 @@ function startCreator(){
     document.body.appendChild(a); a.click(); a.remove();
   };
   $('copy').onclick = async () => {
-    try { await navigator.clipboard.writeText($('link').value); $('copy').textContent = 'Tersalin ✓'; }
+    try { await navigator.clipboard.writeText($('link').value); $('copy').textContent = 'Tersalin'; }
     catch(e) { $('link').select(); $('copy').textContent = 'Salin manual teks di atas'; }
   };
 }
@@ -529,16 +678,24 @@ async function startReceiver(type, code){
     };
     load();
   }
-  function addOpened(i){
+  // Amplop yang terbuka, hanya tampil saat pesan baru saja dibuka.
+  const ENVELOPE = '<svg class="env" viewBox="0 0 180 140" aria-hidden="true">' +
+    '<path class="back" d="M10 62L90 14l80 48z" fill="#e9a79f"/>' +
+    '<g class="note"><rect x="26" y="58" width="128" height="68" rx="4" fill="#fff" stroke="#d99d97"/><path d="M42 74h96M42 86h74" stroke="#b3234a" stroke-width="3" stroke-linecap="round"/></g>' +
+    '<path d="M10 62l80 46 80-46v70a6 6 0 01-6 6H16a6 6 0 01-6-6z" fill="#fbdcd3" stroke="#d99d97" stroke-width="2"/>' +
+    '<path class="front" d="M10 62h160L90 112z" fill="#f4c3ba" stroke="#d99d97" stroke-width="2"/></svg>';
+  function addOpened(i, fresh){
     const s = d.s[i];
-    const card = document.createElement('div'); card.className = 'card open';
+    const wrap = document.createElement('article'); wrap.className = 'letter' + (fresh ? ' fresh' : '');
+    const card = document.createElement('div'); wrap.appendChild(card);
+    if (fresh) card.innerHTML = ENVELOPE;
     const head = document.createElement('div'); head.className = 'mut';
-    head.textContent = '✅ ' + (total > 1 ? 'Titik ' + (i+1) + (s.p ? ': ' + s.p : '') : 'Pesan terbuka');
+    head.textContent = (total > 1 ? 'Titik ' + (i+1) + (s.p ? ': ' + s.p : '') : 'Pesan terbuka');
     const msg = document.createElement('div'); msg.className = 'msg'; msg.textContent = s.m;
     card.append(head, msg);
     addMedia(card, s.i, 'img'); addMedia(card, s.u, 'audio');
-    $('opened').appendChild(card);
-    return card;
+    $('opened').appendChild(wrap);
+    return wrap;
   }
   function finish(){
     $('current').classList.add('hide'); $('next').classList.add('hide');
@@ -554,9 +711,10 @@ async function startReceiver(type, code){
     $('rstep').textContent = total > 1 ? 'Titik ' + (done+1) + ' dari ' + total : '';
     $('rplace').textContent = s.p || 'Lokasi rahasia';
     $('rrad').textContent = 'Terbuka dalam jarak ' + s.r + ' meter dari titik.';
-    $('rtime').textContent = s.t ? '⏳ Mulai bisa dibuka: ' + fmtTime(s.t) : '';
+    $('rtime').textContent = s.t ? 'Mulai bisa dibuka: ' + fmtTime(s.t) : '';
     $('dist').textContent = '—';
     $('arrow').classList.add('hide');
+    $('current').classList.remove('tracking');
     $('status').textContent = 'Tekan tombol di bawah lalu izinkan akses lokasi.';
     $('track').classList.remove('hide');
     $('nav').href = 'https://www.google.com/maps/search/?api=1&query=' + s.a + ',' + s.o;
@@ -574,21 +732,23 @@ async function startReceiver(type, code){
     const m = distance(la, lo, s.a, s.o);
     $('dist').textContent = m < 1000 ? Math.round(m) + ' m' : (m/1000).toFixed(1) + ' km';
     $('arrow').classList.remove('hide');
-    // emoji panah dasar mengarah ke atas = utara
+    $('current').classList.add('tracking');
+    // Atas radar = utara. Makin dekat, penanda makin ke tengah (skala logaritmik).
+    $('pin').style.top = (38 - 28 * Math.min(1, Math.log10(1 + m / s.r) / 2)) + '%';
     $('arrow').style.transform = 'rotate(' + bearing(la, lo, s.a, s.o) + 'deg)';
     const accurate = acc <= s.r + 100, wait = (s.t || 0) - Date.now();
     const near = m <= s.r && accurate;
     if (near && wait <= 0){
       stopWatch();
-      const card = addOpened(done);
+      const card = addOpened(done, true);
       done++;
       try { localStorage.setItem(store, done); } catch(e) {}
       if (done >= total){
         finish();
-        if (total > 1){ const p = document.createElement('h1'); p.textContent = '🎉 Misi selesai!'; $('opened').appendChild(p); }
+        if (total > 1){ const p = document.createElement('h2'); p.textContent = 'Misi selesai!'; $('opened').appendChild(p); }
       } else {
         $('current').classList.add('hide');
-        $('next').textContent = 'Lanjut ke titik ' + (done+1) + ' →';
+        $('next').textContent = 'Lanjut ke titik ' + (done+1);
         $('next').classList.remove('hide');
       }
       if (navigator.vibrate) navigator.vibrate([100,50,200]);
@@ -597,7 +757,7 @@ async function startReceiver(type, code){
     }
     $('status').textContent = wait > 0
       ? (near ? 'Kamu sudah di titiknya. ' : '') + 'Terbuka dalam ' + countdown(wait) + '.'
-      : (accurate ? 'Dekati titiknya. Panah: atas = utara.' : 'Sinyal GPS kurang akurat, coba ke area terbuka.') + ' Akurasi ±' + Math.round(acc) + ' m.';
+      : (accurate ? 'Dekati titiknya. Atas radar = utara.' : 'Sinyal GPS kurang akurat, coba ke area terbuka.') + ' Akurasi ±' + Math.round(acc) + ' m.';
   }
 
   $('track').onclick = () => {

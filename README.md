@@ -5,7 +5,7 @@ Kirim pesan yang baru bisa dibuka ketika penerima berada di lokasi tertentu.
 ## Cara pakai
 1. Tulis pesan.
 2. Pilih titik: tempel link/koordinat Google Maps, cari tempat, atau ketuk peta.
-3. Buat link lalu kirim lewat WhatsApp.
+3. Buat link lalu kirim lewat WhatsApp. Form dibagi tiga langkah: Pesan, Lokasi, Kirim.
 4. Penerima membuka link, mengizinkan akses lokasi, lalu mendatangi titiknya.
 
 ## Fitur
